@@ -8,6 +8,9 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # Release에 APK 파일을 자동으로 올리기 위한 필수 권한 설정
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout repository
@@ -23,6 +26,14 @@ jobs:
         uses: gradle/actions/setup-gradle@v3
         with:
           gradle-version: '8.5'
+
+      - name: Build Debug APK (with Retry)
+        run: |
+          for i in 1 2 3; do
+            gradle assembleDebug --no-parallel --max-workers=1 && break
+            echo "Retrying build ($i/3) in 15 seconds..."
+            sleep 15
+          done
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
