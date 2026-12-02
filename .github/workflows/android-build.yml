@@ -26,24 +26,15 @@ jobs:
         with:
           gradle-version: '8.5'
 
-      - name: Build Debug APK (with Retry)
-        run: |
-          for i in 1 2 3; do
-            gradle :app:assembleDebug --no-parallel --max-workers=1 && break
-            echo "Retrying build ($i/3) in 15 seconds..."
-            sleep 15
-          done
-
-      - name: Verify APK location
-        run: find . -name "*.apk"
+      - name: Build Debug APK
+        run: gradle :app:assembleDebug --no-parallel --max-workers=1 --stacktrace
 
       - name: Create GitHub Release with APK
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
           name: Deformation APK v1.0.${{ github.run_number }}
-          files: |
-            **/*.apk
+          files: app/build/outputs/apk/debug/app-debug.apk
           fail_on_unmatched_files: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
