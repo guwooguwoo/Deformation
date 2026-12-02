@@ -29,7 +29,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
@@ -55,7 +55,6 @@ import java.util.Calendar
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // PdfBox 리소스 초기화
         PDFBoxResourceLoader.init(applicationContext)
 
         setContent {
@@ -64,9 +63,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-// =========================================================================
-// 1. 데이터 모델 및 테마 열거형
-// =========================================================================
 enum class ThemeMode(val label: String) {
     MANUAL_LIGHT("밝은 테마"),
     MANUAL_DARK("어두운 테마"),
@@ -77,7 +73,7 @@ enum class ThemeMode(val label: String) {
 data class DocFileItem(
     val id: String,
     val name: String,
-    val format: String, // "TXT", "MD", "PDF"
+    val format: String,
     val uri: Uri
 )
 
@@ -93,9 +89,6 @@ data class ConvertedResult(
     val bytes: ByteArray
 )
 
-// =========================================================================
-// 2. 하드웨어 조도 센서(TYPE_LIGHT) 및 시간 기반 스마트 테마 감지기
-// =========================================================================
 @Composable
 fun rememberSmartDarkTheme(
     context: Context,
@@ -142,9 +135,6 @@ fun rememberSmartDarkTheme(
     }
 }
 
-// =========================================================================
-// 3. 메인 앱 UI (와이어프레임 1 -> 2 -> 3 -> 4 전체 흐름)
-// =========================================================================
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DeformationApp() {
@@ -155,7 +145,6 @@ fun DeformationApp() {
     var showThemeSettingsDialog by remember { mutableStateOf(false) }
     val isDarkTheme = rememberSmartDarkTheme(context, currentThemeMode)
 
-    // 샘플 없는 빈 프로젝트 리스트로 시작
     var projects by remember { mutableStateOf<List<ProjectItem>>(emptyList()) }
     var selectedProjectId by remember { mutableStateOf<String?>(null) }
     val selectedProject = projects.find { it.id == selectedProjectId }
@@ -183,7 +172,8 @@ fun DeformationApp() {
                         navigationIcon = {
                             if (selectedProject != null) {
                                 IconButton(onClick = { selectedProjectId = null }) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "뒤로가기")
+                                    @Suppress("DEPRECATION")
+                                    Icon(Icons.Default.ArrowBack, contentDescription = "뒤로가기")
                                 }
                             }
                         },
@@ -197,7 +187,6 @@ fun DeformationApp() {
             ) { innerPadding ->
                 Box(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
                     if (selectedProject == null) {
-                        // [화면 1] 프로젝트 목록
                         ProjectListScreen(
                             projects = projects,
                             onSelectProject = { selectedProjectId = it.id },
@@ -207,7 +196,6 @@ fun DeformationApp() {
                             onAddProjectClick = { showCreateProjectDialog = true }
                         )
                     } else {
-                        // [화면 2 & 3] 파일 추가 및 변환 창
                         ProjectWorkspaceScreen(
                             project = selectedProject,
                             isConverting = isConverting,
@@ -245,7 +233,6 @@ fun DeformationApp() {
                 }
             }
 
-            // 설정 팝업
             if (showThemeSettingsDialog) {
                 ThemeSettingsDialog(
                     currentMode = currentThemeMode,
@@ -254,7 +241,6 @@ fun DeformationApp() {
                 )
             }
 
-            // 새 프로젝트 생성 팝업
             if (showCreateProjectDialog) {
                 CreateProjectDialog(
                     onConfirm = { newName ->
@@ -270,7 +256,6 @@ fun DeformationApp() {
                 )
             }
 
-            // [화면 4] 변환 완료 저장 팝업
             pendingSaveResults?.let { results ->
                 AlertDialog(
                     onDismissRequest = { pendingSaveResults = null },
@@ -426,7 +411,6 @@ fun ProjectWorkspaceScreen(
     }
 
     if (project.files.isEmpty()) {
-        // [화면 2] 파일추가 창
         Box(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center
@@ -444,7 +428,6 @@ fun ProjectWorkspaceScreen(
             }
         }
     } else {
-        // [화면 3] 변환 창
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -579,7 +562,7 @@ fun ThemeSettingsDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.height(4.dp))
-                ThemeMode.entries.forEach { mode ->
+                ThemeMode.values().forEach { mode ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -638,9 +621,6 @@ fun resolveFileName(context: Context, uri: Uri): String? {
     return uri.lastPathSegment?.substringAfterLast('/')
 }
 
-// =========================================================================
-// 4. 온디바이스 문서 변환 엔진 (TXT <-> MD <-> PDF)
-// =========================================================================
 object DocumentConverterEngine {
 
     suspend fun convertProjectFiles(
@@ -652,14 +632,12 @@ object DocumentConverterEngine {
 
         for (file in files) {
             try {
-                // 1단계: 원본 파일(TXT, MD, PDF)에서 텍스트 추출
                 val rawText = extractTextFromUri(context, file)
                 if (rawText.isBlank()) continue
 
                 val baseName = file.name.substringBeforeLast('.')
                 val timestamp = System.currentTimeMillis() % 10000
 
-                // 2단계: 목표 포맷(TXT, MD, PDF)으로 변환
                 when (targetFormat.uppercase()) {
                     "TXT" -> {
                         val plainText = if (file.format == "MD") stripMarkdown(rawText) else rawText
@@ -731,8 +709,8 @@ object DocumentConverterEngine {
 
     private fun createPdfBytes(text: String): ByteArray {
         val pdfDocument = PdfDocument()
-        val pageWidth = 595   // A4 가로 (pt)
-        val pageHeight = 842  // A4 세로 (pt)
+        val pageWidth = 595
+        val pageHeight = 842
         val margin = 48f
         val contentWidth = (pageWidth - margin * 2).toInt()
 
@@ -786,9 +764,6 @@ object DocumentConverterEngine {
     }
 }
 
-// =========================================================================
-// 5. 기기 공용 Documents/Deformation 저장 헬퍼 (Scoped Storage)
-// =========================================================================
 object DocumentStorageHelper {
 
     private const val APP_FOLDER_NAME = "Deformation"
